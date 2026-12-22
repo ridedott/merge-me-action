@@ -26,6 +26,7 @@ const pullRequestFields = (githubPreviewApiEnabled: boolean): string => {
         }
       }
     }`,
+    'headCommitOid: headRefOid',
     'id',
     'mergeable',
     'merged',
@@ -96,6 +97,7 @@ const getPullRequestInformationByPullRequestNumber = async (
     repository: {
       pullRequest: {
         author: { login: authorLogin },
+        headCommitOid,
         id: pullRequestId,
         commits: {
           edges: [
@@ -124,6 +126,7 @@ const getPullRequestInformationByPullRequestNumber = async (
     authorLogin,
     commitMessage,
     commitMessageHeadline,
+    headCommitOid,
     ...(mergeStateStatus !== undefined ? { mergeStateStatus } : {}),
     mergeableState,
     merged,

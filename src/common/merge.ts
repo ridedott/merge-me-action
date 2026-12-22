@@ -1,7 +1,7 @@
 import { getInput } from '@actions/core';
 import { getOctokit } from '@actions/github';
 
-import { PullRequestCommitNode, PullRequestInformation } from '../types';
+import { PullRequestInformation } from '../types';
 import {
   AllowedMergeMethods,
   parseInputMergeMethod,
@@ -13,6 +13,7 @@ import { getPullRequestCommitsIterator } from './getPullRequestCommits';
 
 export interface PullRequestDetails {
   commitHeadline: string;
+  headCommitOid: string;
   pullRequestId: string;
   reviewEdge: { node: { state: string } } | undefined;
 }
@@ -20,24 +21,39 @@ export interface PullRequestDetails {
 const approveAndMergePullRequestMutation = (
   mergeMethod: AllowedMergeMethods,
 ): string => `
-  mutation ($commitHeadline: String!, $pullRequestId: ID!) {
+  mutation ($commitHeadline: String!, $expectedHeadOid: GitObjectID!, $pullRequestId: ID!) {
     addPullRequestReview(input: {event: APPROVE, pullRequestId: $pullRequestId}) {
       clientMutationId
     }
-    mergePullRequest(input: {commitBody: " ", commitHeadline: $commitHeadline, mergeMethod: ${mergeMethod}, pullRequestId: $pullRequestId}) {
+    mergePullRequest(input: {commitBody: " ", commitHeadline: $commitHeadline, expectedHeadOid: $expectedHeadOid, mergeMethod: ${mergeMethod}, pullRequestId: $pullRequestId}) {
       clientMutationId
     }
   }
 `;
 
 const mergePullRequestMutation = (mergeMethod: AllowedMergeMethods): string => `
-  mutation ($commitHeadline: String!, $pullRequestId: ID!) {
-    mergePullRequest(input: {commitBody: " ", commitHeadline: $commitHeadline, mergeMethod: ${mergeMethod}, pullRequestId: $pullRequestId}) {
+  mutation ($commitHeadline: String!, $expectedHeadOid: GitObjectID!, $pullRequestId: ID!) {
+    mergePullRequest(input: {commitBody: " ", commitHeadline: $commitHeadline, expectedHeadOid: $expectedHeadOid, mergeMethod: ${mergeMethod}, pullRequestId: $pullRequestId}) {
       clientMutationId
     }
   }
 `;
 
+/**
+ * Bots author commits as `<login>[bot]`, while the pull request author is
+ * `<login>`.
+ */
+const isPullRequestAuthor = (
+  commitAuthorLogin: string | undefined,
+  pullRequestAuthorLogin: string,
+): boolean =>
+  commitAuthorLogin === pullRequestAuthorLogin ||
+  commitAuthorLogin === `${pullRequestAuthorLogin}[bot]`;
+
+/**
+ * A pull request counts as modified unless every commit, the first one
+ * included, was authored by the pull request author and has a valid signature.
+ */
 const getIsModified = async (
   octokit: ReturnType<typeof getOctokit>,
   query: {
@@ -45,19 +61,16 @@ const getIsModified = async (
     repositoryName: string;
     repositoryOwner: string;
   },
+  pullRequestAuthorLogin: string,
 ): Promise<boolean> => {
-  const iterator = getPullRequestCommitsIterator(octokit, query);
+  let commitCount = 0;
 
-  const firstResult: IteratorResult<PullRequestCommitNode> =
-    await iterator.next();
+  for await (const commitNode of getPullRequestCommitsIterator(
+    octokit,
+    query,
+  )) {
+    commitCount += 1;
 
-  if (firstResult.done === true) {
-    logWarning('Could not find PR commits, aborting.');
-
-    return true;
-  }
-
-  for await (const commitNode of iterator) {
     const { author, signature } = commitNode.commit;
 
     if (signature === null || signature.isValid !== true) {
@@ -68,9 +81,19 @@ const getIsModified = async (
       return true;
     }
 
-    if (author.user.login !== firstResult.value.commit.author.user.login) {
+    if (!isPullRequestAuthor(author.user?.login, pullRequestAuthorLogin)) {
+      logWarning(
+        `Commit not authored by ${pullRequestAuthorLogin}, regarding PR as modified.`,
+      );
+
       return true;
     }
+  }
+
+  if (commitCount === 0) {
+    logWarning('Could not find PR commits, aborting.');
+
+    return true;
   }
 
   return false;
@@ -85,14 +108,20 @@ const merge = async (
 ): Promise<void> => {
   const mergeMethod = parseInputMergeMethod();
 
-  const { commitHeadline, pullRequestId, reviewEdge } = pullRequestDetails;
+  const { commitHeadline, headCommitOid, pullRequestId, reviewEdge } =
+    pullRequestDetails;
 
   const mutation =
     reviewEdge === undefined
       ? approveAndMergePullRequestMutation(mergeMethod)
       : mergePullRequestMutation(mergeMethod);
 
-  await octokit.graphql(mutation, { commitHeadline, pullRequestId });
+  // GitHub refuses the merge if the head moved after the commits were checked.
+  await octokit.graphql(mutation, {
+    commitHeadline,
+    expectedHeadOid: headCommitOid,
+    pullRequestId,
+  });
 };
 
 const shouldRetry = (
@@ -161,7 +190,9 @@ export const tryMerge = async (
     requiresStrictStatusChecks: boolean;
   },
   {
+    authorLogin,
     commitMessageHeadline,
+    headCommitOid,
     mergeableState,
     mergeStateStatus,
     merged,
@@ -198,16 +229,21 @@ export const tryMerge = async (
     logInfo(`Pull request version bump is not allowed by PRESET.`);
   } else if (
     enabledForManualChanges === false &&
-    (await getIsModified(octokit, {
-      pullRequestNumber,
-      repositoryName,
-      repositoryOwner,
-    })) === true
+    (await getIsModified(
+      octokit,
+      {
+        pullRequestNumber,
+        repositoryName,
+        repositoryOwner,
+      },
+      authorLogin,
+    )) === true
   ) {
     logInfo(`Pull request changes were not made by ${allowedAuthorName}.`);
   } else {
     await mergeWithRetry(octokit, {
       commitHeadline: commitMessageHeadline,
+      headCommitOid,
       maximumRetries,
       pullRequestId,
       retryCount: 1,

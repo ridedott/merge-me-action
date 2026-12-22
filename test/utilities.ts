@@ -15,11 +15,11 @@ export const useSetTimeoutImmediateInvocation = (): jest.SpyInstance<
 export const approveAndMergePullRequestMutation = (
   mergeMethod: AllowedMergeMethods,
 ): string => `
-  mutation ($commitHeadline: String!, $pullRequestId: ID!) {
+  mutation ($commitHeadline: String!, $expectedHeadOid: GitObjectID!, $pullRequestId: ID!) {
     addPullRequestReview(input: {event: APPROVE, pullRequestId: $pullRequestId}) {
       clientMutationId
     }
-    mergePullRequest(input: {commitBody: " ", commitHeadline: $commitHeadline, mergeMethod: ${mergeMethod}, pullRequestId: $pullRequestId}) {
+    mergePullRequest(input: {commitBody: " ", commitHeadline: $commitHeadline, expectedHeadOid: $expectedHeadOid, mergeMethod: ${mergeMethod}, pullRequestId: $pullRequestId}) {
       clientMutationId
     }
   }
@@ -28,8 +28,8 @@ export const approveAndMergePullRequestMutation = (
 export const mergePullRequestMutation = (
   mergeMethod: AllowedMergeMethods,
 ): string => `
-  mutation ($commitHeadline: String!, $pullRequestId: ID!) {
-    mergePullRequest(input: {commitBody: " ", commitHeadline: $commitHeadline, mergeMethod: ${mergeMethod}, pullRequestId: $pullRequestId}) {
+  mutation ($commitHeadline: String!, $expectedHeadOid: GitObjectID!, $pullRequestId: ID!) {
+    mergePullRequest(input: {commitBody: " ", commitHeadline: $commitHeadline, expectedHeadOid: $expectedHeadOid, mergeMethod: ${mergeMethod}, pullRequestId: $pullRequestId}) {
       clientMutationId
     }
   }

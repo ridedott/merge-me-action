@@ -38,6 +38,7 @@ const pullRequestFields = (githubPreviewApiEnabled: boolean): string => {
         }
       }
     }`,
+    'headCommitOid: headRefOid',
     'id',
     'mergeable',
     'merged',
@@ -94,6 +95,7 @@ interface GraphQLResponse {
           };
         }>;
       };
+      headCommitOid: string;
       id: string;
       mergeStateStatus?: MergeStateStatus;
       mergeable: MergeableState;
@@ -131,6 +133,7 @@ const makeGraphQLResponse = (
           },
         ],
       },
+      headCommitOid: '6cda76166f7f56af525f2fe09dcd073bb9a76738',
       id: '123',
       ...(includeMergeStateStatus ? { mergeStateStatus: 'CLEAN' } : {}),
       mergeable: 'MERGEABLE',

@@ -13,6 +13,7 @@ import {
 } from '../../test/utilities';
 import {
   FindPullRequestCommitsResponse,
+  PullRequestCommitNode,
   PullRequestInformation,
 } from '../types';
 import { AllowedMergeMethods } from '../utilities/inputParsers';
@@ -21,6 +22,7 @@ import { tryMerge } from './merge';
 /* cspell:disable-next-line */
 const PULL_REQUEST_ID = 'MDExOlB1bGxSZXF1ZXN0MzE3MDI5MjU4';
 const PULL_REQUEST_NUMBER = 1234;
+const HEAD_REF_OID = '6cda76166f7f56af525f2fe09dcd073bb9a76738';
 const COMMIT_HEADLINE = 'Update test';
 const COMMIT_MESSAGE =
   'Update test\n\nSigned-off-by:dependabot[bot]<support@dependabot.com>';
@@ -69,6 +71,33 @@ const validCommitResponse: CommitsResponse = {
   },
 };
 
+const makeCommitsResponse = (
+  commits: Array<{ isValid: boolean | null; login: string | null }>,
+): CommitsResponse => ({
+  data: {
+    repository: {
+      pullRequest: {
+        commits: {
+          edges: commits.map(
+            ({ isValid, login }): { node: PullRequestCommitNode } => ({
+              node: {
+                commit: {
+                  author: { user: login === null ? null : { login } },
+                  signature: isValid === null ? null : { isValid },
+                },
+              },
+            }),
+          ),
+          pageInfo: {
+            endCursor: '',
+            hasNextPage: false,
+          },
+        },
+      },
+    },
+  },
+});
+
 beforeEach((): void => {
   getInputSpy.mockImplementation((name: string): string => {
     if (name === 'GITHUB_LOGIN') {
@@ -97,6 +126,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -129,6 +159,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -145,6 +176,7 @@ describe('merge', (): void => {
         query: mergePullRequestMutation(AllowedMergeMethods.SQUASH),
         variables: {
           commitHeadline: COMMIT_HEADLINE,
+          expectedHeadOid: HEAD_REF_OID,
           pullRequestId: PULL_REQUEST_ID,
         },
       })
@@ -166,6 +198,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'CONFLICTING',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -195,6 +228,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: true,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -223,6 +257,7 @@ describe('merge', (): void => {
       mergeStateStatus: 'BEHIND',
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -253,6 +288,7 @@ describe('merge', (): void => {
       mergeStateStatus: 'DIRTY',
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -283,6 +319,7 @@ describe('merge', (): void => {
       mergeStateStatus: 'CLEAN',
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -315,6 +352,7 @@ describe('merge', (): void => {
       mergeStateStatus: 'BEHIND',
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -347,6 +385,7 @@ describe('merge', (): void => {
       mergeStateStatus: 'UNKNOWN',
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -376,6 +415,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'CLOSED',
@@ -404,6 +444,7 @@ describe('merge', (): void => {
       mergeStateStatus: 'CLEAN',
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -435,6 +476,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -527,6 +569,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -627,6 +670,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -696,6 +740,142 @@ describe('merge', (): void => {
     );
   });
 
+  describe('commit check', (): void => {
+    const pullRequestInformation: PullRequestInformation = {
+      authorLogin: 'dependabot',
+      commitMessage: COMMIT_MESSAGE,
+      commitMessageHeadline: COMMIT_HEADLINE,
+      headCommitOid: HEAD_REF_OID,
+      mergeableState: 'MERGEABLE',
+      merged: false,
+      pullRequestId: PULL_REQUEST_ID,
+      pullRequestNumber: PULL_REQUEST_NUMBER,
+      pullRequestState: 'OPEN',
+      pullRequestTitle: 'bump @types/jest from 26.0.12 to 26.1.0',
+      repositoryName: REPOSITORY_NAME,
+      repositoryOwner: REPOSITORY_OWNER,
+      reviewEdges: [{ node: { state: 'APPROVED' } }],
+    };
+
+    it('does not merge a single-commit pull request whose commit is by someone else', async (): Promise<void> => {
+      expect.assertions(1);
+
+      nock('https://api.github.com')
+        .post('/graphql')
+        .reply(
+          StatusCodes.OK,
+          makeCommitsResponse([{ isValid: true, login: 'not-dependabot' }]),
+        );
+
+      await tryMerge(
+        octokit,
+        { maximumRetries: 3, requiresStrictStatusChecks: false },
+        pullRequestInformation,
+      );
+
+      expect(infoSpy).toHaveBeenCalledWith(
+        `Pull request changes were not made by ${DEPENDABOT_GITHUB_LOGIN}.`,
+      );
+    });
+
+    it('does not merge a single-commit pull request whose commit is not signed', async (): Promise<void> => {
+      expect.assertions(1);
+
+      nock('https://api.github.com')
+        .post('/graphql')
+        .reply(
+          StatusCodes.OK,
+          makeCommitsResponse([{ isValid: null, login: 'dependabot[bot]' }]),
+        );
+
+      await tryMerge(
+        octokit,
+        { maximumRetries: 3, requiresStrictStatusChecks: false },
+        pullRequestInformation,
+      );
+
+      expect(infoSpy).toHaveBeenCalledWith(
+        `Pull request changes were not made by ${DEPENDABOT_GITHUB_LOGIN}.`,
+      );
+    });
+
+    it('does not merge if the first commit is by someone else and later ones are by the bot', async (): Promise<void> => {
+      expect.assertions(1);
+
+      nock('https://api.github.com')
+        .post('/graphql')
+        .reply(
+          StatusCodes.OK,
+          makeCommitsResponse([
+            { isValid: true, login: 'not-dependabot' },
+            { isValid: true, login: 'dependabot[bot]' },
+          ]),
+        );
+
+      await tryMerge(
+        octokit,
+        { maximumRetries: 3, requiresStrictStatusChecks: false },
+        pullRequestInformation,
+      );
+
+      expect(infoSpy).toHaveBeenCalledWith(
+        `Pull request changes were not made by ${DEPENDABOT_GITHUB_LOGIN}.`,
+      );
+    });
+
+    it('does not merge if a commit author is not a GitHub user', async (): Promise<void> => {
+      expect.assertions(1);
+
+      nock('https://api.github.com')
+        .post('/graphql')
+        .reply(
+          StatusCodes.OK,
+          makeCommitsResponse([{ isValid: true, login: null }]),
+        );
+
+      await tryMerge(
+        octokit,
+        { maximumRetries: 3, requiresStrictStatusChecks: false },
+        pullRequestInformation,
+      );
+
+      expect(infoSpy).toHaveBeenCalledWith(
+        `Pull request changes were not made by ${DEPENDABOT_GITHUB_LOGIN}.`,
+      );
+    });
+
+    it('merges the checked head commit when every commit is by the bot and signed', async (): Promise<void> => {
+      expect.assertions(1);
+
+      const scope = nock('https://api.github.com')
+        .post('/graphql')
+        .reply(
+          StatusCodes.OK,
+          makeCommitsResponse([
+            { isValid: true, login: 'dependabot[bot]' },
+            { isValid: true, login: 'dependabot[bot]' },
+          ]),
+        )
+        .post('/graphql', {
+          query: mergePullRequestMutation(AllowedMergeMethods.SQUASH),
+          variables: {
+            commitHeadline: COMMIT_HEADLINE,
+            expectedHeadOid: HEAD_REF_OID,
+            pullRequestId: PULL_REQUEST_ID,
+          },
+        })
+        .reply(StatusCodes.OK);
+
+      await tryMerge(
+        octokit,
+        { maximumRetries: 3, requiresStrictStatusChecks: false },
+        pullRequestInformation,
+      );
+
+      expect(scope.isDone()).toBe(true);
+    });
+  });
+
   it('logs a warning if it cannot find the PR commits', async (): Promise<void> => {
     expect.assertions(1);
 
@@ -705,6 +885,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -744,6 +925,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -791,6 +973,7 @@ describe('merge', (): void => {
       commitMessageHeadline: COMMIT_HEADLINE,
       mergeableState: 'MERGEABLE',
       merged: false,
+      headCommitOid: HEAD_REF_OID,
       pullRequestId: PULL_REQUEST_ID,
       pullRequestNumber: PULL_REQUEST_NUMBER,
       pullRequestState: 'OPEN',
@@ -830,6 +1013,7 @@ describe('merge', (): void => {
         commitMessageHeadline: COMMIT_HEADLINE,
         mergeableState: 'MERGEABLE',
         merged: false,
+        headCommitOid: HEAD_REF_OID,
         pullRequestId: PULL_REQUEST_ID,
         pullRequestNumber: PULL_REQUEST_NUMBER,
         pullRequestState: 'OPEN',

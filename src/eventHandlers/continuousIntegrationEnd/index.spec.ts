@@ -21,6 +21,7 @@ import { continuousIntegrationEndHandle } from '.';
 /* cspell:disable-next-line */
 const PULL_REQUEST_ID = 'MDExOlB1bGxSZXF1ZXN0MzE3MDI5MjU4';
 const PULL_REQUEST_NUMBER = 1234;
+const HEAD_REF_OID = '6cda76166f7f56af525f2fe09dcd073bb9a76738';
 const COMMIT_HEADLINE = 'Update test';
 const COMMIT_MESSAGE =
   'Update test\n\nSigned-off-by:dependabot[bot]<support@dependabot.com>';
@@ -189,6 +190,7 @@ describe('continuous integration end event handler', (): void => {
                 },
               ],
             },
+            headCommitOid: HEAD_REF_OID,
             id: PULL_REQUEST_ID,
             mergeStateStatus: 'UNKNOWN',
             mergeable: 'UNKNOWN',
@@ -242,6 +244,7 @@ describe('continuous integration end event handler', (): void => {
                 },
               ],
             },
+            headCommitOid: HEAD_REF_OID,
             id: PULL_REQUEST_ID,
             mergeStateStatus: 'UNKNOWN',
             mergeable: 'UNKNOWN',
@@ -276,6 +279,7 @@ describe('continuous integration end event handler', (): void => {
                 },
               ],
             },
+            headCommitOid: HEAD_REF_OID,
             id: PULL_REQUEST_ID,
             mergeStateStatus: 'CLEAN',
             mergeable: 'MERGEABLE',
@@ -330,6 +334,7 @@ describe('continuous integration end event handler', (): void => {
                 },
               ],
             },
+            headCommitOid: HEAD_REF_OID,
             id: PULL_REQUEST_ID,
             mergeable: 'MERGEABLE',
             merged: false,
@@ -379,6 +384,7 @@ describe('continuous integration end event handler', (): void => {
                 },
               ],
             },
+            headCommitOid: HEAD_REF_OID,
             id: PULL_REQUEST_ID,
             mergeable: 'MERGEABLE',
             merged: false,
@@ -408,6 +414,7 @@ describe('continuous integration end event handler', (): void => {
         query: approveAndMergePullRequestMutation(AllowedMergeMethods.SQUASH),
         variables: {
           commitHeadline: COMMIT_HEADLINE,
+          expectedHeadOid: HEAD_REF_OID,
           pullRequestId: PULL_REQUEST_ID,
         },
       })

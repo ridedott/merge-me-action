@@ -22,6 +22,7 @@ export interface PullRequestInformation {
   authorLogin: string;
   commitMessage: string;
   commitMessageHeadline: string;
+  headCommitOid: string;
   mergeStateStatus?: MergeStateStatus;
   mergeableState: MergeableState;
   merged: boolean;
@@ -51,6 +52,7 @@ export interface PullRequest {
       };
     }>;
   };
+  headCommitOid: string;
   id: string;
   mergeStateStatus?: MergeStateStatus;
   mergeable: MergeableState;
@@ -66,7 +68,7 @@ export interface PullRequestCommitNode {
     author: {
       user: {
         login: string;
-      };
+      } | null;
     };
     signature: {
       isValid: boolean;
